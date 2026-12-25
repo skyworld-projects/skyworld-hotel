@@ -1,0 +1,359 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+enum ReservationStatus {
+  REQUESTED
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+enum RoomStatus {
+  CLEAN
+  DIRTY
+  INSPECTED
+  MAINTENANCE
+  INACTIVE
+}
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+enum TaskStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Tenant {
+  id String @id @default(cuid())
+  name String
+  slug String @unique
+  status TenantStatus @default(TRIAL)
+  createdAt DateTime @default(now())
+  properties Property[]
+  memberships Membership[]
+  reservations Reservation[]
+  guests Guest[]
+  roles Role[]
+  auditLogs AuditLog[]
+}
+model Property {
+  id String @id @default(cuid())
+  tenantId String
+  name String
+  slug String
+  timezone String @default("Asia/Kolkata")
+  currency String @default("INR")
+  address String @default("")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  roomTypes RoomType[]
+  rooms Room[]
+  reservations Reservation[]
+  guests Guest[]
+  taxRules TaxRule[]
+  folios Folio[]
+  tasks HousekeepingTask[]
+  maintenanceTickets MaintenanceTicket[]
+  bookingRequests BookingRequest[]
+  settings HotelSettings?
+  website WebsiteSettings?
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+}
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  fullName String
+  phone String?
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  memberships Membership[]
+  auditLogs AuditLog[]
+}
+model Role {
+  id String @id @default(cuid())
+  tenantId String
+  code String
+  name String
+  permissions String[]
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  @@unique([tenantId, code])
+}
+model Membership {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String?
+  userId String
+  roleId String
+  status String @default("ACTIVE")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
+  @@unique([tenantId, userId, propertyId])
+  @@index([userId, tenantId])
+}
+model RoomType {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  name String
+  description String @default("")
+  capacity Int @default(2)
+  baseRateMinor Int @default(0)
+  active Boolean @default(true)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  rooms Room[]
+  @@index([tenantId, propertyId])
+}
+model Room {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  roomTypeId String
+  roomNumber String
+  floor String?
+  status RoomStatus @default(CLEAN)
+  active Boolean @default(true)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomType RoomType @relation(fields: [roomTypeId], references: [id])
+  allocations RoomAllocation[]
+  tasks HousekeepingTask[]
+  maintenanceTickets MaintenanceTicket[]
+  @@unique([propertyId, roomNumber])
+  @@index([tenantId, propertyId, status])
+}
+model Guest {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  fullName String
+  email String?
+  phone String?
+  nationality String?
+  preferences String @default("")
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reservationLinks ReservationGuest[]
+  @@index([tenantId, propertyId, fullName])
+}
+model Reservation {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  status ReservationStatus @default(CONFIRMED)
+  source String @default("MANUAL")
+  checkIn DateTime
+  checkOut DateTime
+  adults Int @default(1)
+  children Int @default(0)
+  currency String @default("INR")
+  totalMinor Int
+  notes String @default("")
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  guests ReservationGuest[]
+  allocations RoomAllocation[]
+  folios Folio[]
+  @@index([tenantId, propertyId, checkIn, checkOut, status])
+}
+model ReservationGuest {
+  reservationId String
+  guestId String
+  isPrimary Boolean @default(false)
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  guest Guest @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  @@id([reservationId, guestId])
+}
+model RoomAllocation {
+  id String @id @default(cuid())
+  tenantId String
+  roomId String
+  reservationId String
+  startsAt DateTime
+  endsAt DateTime
+  active Boolean @default(true)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  @@index([tenantId, roomId, startsAt, endsAt])
+}
+model Folio {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  reservationId String @unique
+  currency String @default("INR")
+  status String @default("OPEN")
+  createdAt DateTime @default(now())
+  property Property @relation(fields: [propertyId], references: [id])
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  items FolioItem[]
+  payments Payment[]
+  invoice Invoice?
+  @@index([tenantId, propertyId])
+}
+model TaxRule {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  name String
+  rateBasisPoints Int
+  component String @default("GST")
+  active Boolean @default(true)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+model FolioItem {
+  id String @id @default(cuid())
+  tenantId String
+  folioId String
+  kind String
+  description String
+  quantity Int @default(1)
+  unitAmountMinor Int
+  taxMinor Int @default(0)
+  totalMinor Int
+  taxSnapshot String @default("[]")
+  createdAt DateTime @default(now())
+  folio Folio @relation(fields: [folioId], references: [id], onDelete: Cascade)
+  @@index([tenantId, folioId])
+}
+model Payment {
+  id String @id @default(cuid())
+  tenantId String
+  folioId String
+  method String
+  status PaymentStatus @default(SUCCEEDED)
+  amountMinor Int
+  currency String @default("INR")
+  reference String?
+  idempotencyKey String
+  createdAt DateTime @default(now())
+  folio Folio @relation(fields: [folioId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, folioId, status])
+}
+model Invoice {
+  id String @id @default(cuid())
+  tenantId String
+  folioId String @unique
+  invoiceNumber String
+  subtotalMinor Int
+  taxMinor Int
+  totalMinor Int
+  createdAt DateTime @default(now())
+  folio Folio @relation(fields: [folioId], references: [id])
+  items InvoiceItem[]
+  @@unique([tenantId, invoiceNumber])
+}
+model InvoiceItem {
+  id String @id @default(cuid())
+  invoiceId String
+  description String
+  quantity Int
+  unitAmountMinor Int
+  taxMinor Int
+  totalMinor Int
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+model HousekeepingTask {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  roomId String
+  title String
+  assignedTo String?
+  status TaskStatus @default(OPEN)
+  dueAt DateTime?
+  notes String @default("")
+  createdAt DateTime @default(now())
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  @@index([tenantId, propertyId, status])
+}
+model MaintenanceTicket {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  roomId String
+  reportedBy String?
+  assignedTo String?
+  title String
+  description String @default("")
+  priority String @default("NORMAL")
+  status String @default("OPEN")
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  @@index([tenantId, propertyId, status, priority])
+}
+model BookingRequest {
+  id String @id @default(cuid())
+  tenantId String
+  propertyId String
+  guestName String
+  email String?
+  phone String?
+  checkIn DateTime
+  checkOut DateTime
+  adults Int
+  message String @default("")
+  status String @default("NEW")
+  createdAt DateTime @default(now())
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  @@index([tenantId, propertyId, status])
+}
+model HotelSettings {
+  tenantId String
+  propertyId String @id
+  taxIncluded Boolean @default(false)
+  taxRateBasisPoints Int @default(0)
+  taxLabel String @default("GST")
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+model WebsiteSettings {
+  tenantId String
+  propertyId String @id
+  subdomain String @unique
+  brandColor String @default("#4A90E2")
+  description String @default("")
+  published Boolean @default(false)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+model AuditLog {
+  id String @id @default(cuid())
+  tenantId String
+  actorUserId String?
+  action String
+  entityType String
+  entityId String?
+  details String @default("")
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorUserId], references: [id])
+  @@index([tenantId, createdAt])
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@skyworld/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "dev": "node ../../node_modules/vite/bin/vite.js --host 0.0.0.0", "build": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json && node ../../node_modules/vite/bin/vite.js build" },
+  "dependencies": { "@tanstack/react-query": "^5.64.2", "@vitejs/plugin-react": "^4.3.4", "lucide-react": "^0.468.0", "react": "^18.3.1", "react-dom": "^18.3.1", "react-router-dom": "^7.1.1", "vite": "^6.0.7", "zod": "^3.24.1" },
+  "devDependencies": { "@types/react": "^18.3.18", "@types/react-dom": "^18.3.5", "typescript": "^5.7.3" }
+}

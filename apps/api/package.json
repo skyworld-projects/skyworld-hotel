@@ -1,0 +1,19 @@
+{
+  "name": "@skyworld/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../node_modules/tsx/dist/cli.mjs watch src/index.ts",
+    "build": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json",
+    "db:generate": "node ../../node_modules/prisma/build/index.js generate",
+    "db:migrate": "node ../../node_modules/prisma/build/index.js migrate dev",
+    "db:seed": "node ../../node_modules/tsx/dist/cli.mjs prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.2.1", "bcryptjs": "^2.4.3", "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5", "dotenv": "^16.4.7", "express": "^4.21.2", "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2", "zod": "^3.24.1"
+  },
+  "devDependencies": { "@types/bcryptjs": "^2.4.6", "@types/cookie-parser": "^1.4.8", "@types/cors": "^2.8.17", "@types/express": "^5.0.0", "@types/jsonwebtoken": "^9.0.7", "@types/node": "^22.10.5", "prisma": "^6.2.1", "tsx": "^4.19.2", "typescript": "^5.7.3" }
+}
