@@ -25,8 +25,8 @@ const nav = [{ label: 'Overview', to: '/', icon: LayoutDashboard, permission: 'd
 export default function App() {
   const location = useLocation();
   const [me, setMe] = useState<Me | null>(null); const [checking, setChecking] = useState(true);
-  if (location.pathname.startsWith('/hotel/')) return <Routes><Route path="/hotel/:subdomain" element={<PublicHotel/>}/></Routes>;
   useEffect(() => { api<Me>('/auth/me').then(setMe).catch(() => setMe(null)).finally(() => setChecking(false)); }, []);
+  if (location.pathname.startsWith('/hotel/')) return <Routes><Route path="/hotel/:subdomain" element={<PublicHotel/>}/></Routes>;
   if (checking) return <div className="splash"><BrandLogo/>Loading your workspace…</div>;
   if (!me) return <Routes><Route path="/hotel/:subdomain" element={<PublicHotel/>}/><Route path="*" element={<Auth onAuth={setMe}/>}/></Routes>;
   return <Shell me={me} onLogout={() => setMe(null)}/>;
